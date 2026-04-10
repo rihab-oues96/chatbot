@@ -96,6 +96,8 @@ export const useMessage = () => {
       if (attachment) {
         showSuccess(t('notifUploadSuccess'));
       }
+
+      window.dispatchEvent(new CustomEvent('chat-updated', { detail: { chatId } }));
     } catch (messageError) {
       const message = messageError instanceof Error ? messageError.message : t('errSendMessage');
       setMessages((prevMessages) => {

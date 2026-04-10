@@ -6,8 +6,10 @@ import { MessageAttachment } from '../types';
 import { ingestionService } from './ingestionService';
 import fs from 'fs/promises';
 import { vectorStoreService } from './vectorStoreService';
+import { chatModel } from '../models/Chat';
 
 const aiApi = new ChatGPTAPI();
+const DEFAULT_CHAT_TITLE = 'New Chat';
 
 const isReadableFileName = (name: string) => {
   const trimmedName = name.trim();
@@ -27,6 +29,29 @@ const isReadableFileName = (name: string) => {
   }
 
   return true;
+};
+
+const buildTitleFromFirstMessage = (content: string, attachment?: MessageAttachment): string => {
+  const normalizedContent = content.replace(/\s+/g, ' ').trim();
+
+  if (normalizedContent) {
+    return normalizedContent.length > 60
+      ? `${normalizedContent.slice(0, 57).trimEnd()}...`
+      : normalizedContent;
+  }
+
+  if (attachment?.originalName) {
+    const nameWithoutExtension = attachment.originalName.replace(/\.[^/.]+$/, '').trim();
+    const fallback = nameWithoutExtension || attachment.originalName;
+    return `File: ${fallback}`.slice(0, 60).trimEnd();
+  }
+
+  return DEFAULT_CHAT_TITLE;
+};
+
+const isDefaultChatTitle = (title: string): boolean => {
+  const normalized = title.trim().toLowerCase();
+  return normalized === '' || normalized === 'new chat' || normalized === 'new conversation' || normalized === 'untitled';
 };
 
 export const messageService = {
@@ -66,6 +91,17 @@ export const messageService = {
 
     // Save user message
     const userMessage = await messageModel.create(userMessageData);
+
+    const currentChat = await chatModel.findById(chatId);
+    if (currentChat && currentChat.userId === userId && isDefaultChatTitle(currentChat.title)) {
+      const userMessageCount = previousMessages.filter((message) => message.role === 'user').length + 1;
+      if (userMessageCount === 1) {
+        const firstMessageTitle = buildTitleFromFirstMessage(promptContent, normalizedAttachment);
+        if (firstMessageTitle && firstMessageTitle !== currentChat.title) {
+          await chatModel.update(chatId, { title: firstMessageTitle });
+        }
+      }
+    }
 
     let ingestedFile;
     if (normalizedAttachment) {

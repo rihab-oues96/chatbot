@@ -3,6 +3,30 @@ import { useNavigate } from 'react-router-dom';
 import { useChat } from '../../hooks/useChat';
 import { useMessage } from '../../hooks/useMessage';
 import { useTranslation } from '../../hooks/useTranslation';
+import { chatService } from '../../services/chatService';
+
+const isDefaultTitle = (title: string) => {
+  const normalized = title.trim().toLowerCase();
+  return normalized === '' || normalized === 'new chat' || normalized === 'new conversation' || normalized === 'untitled';
+};
+
+const buildTitleFromFirstMessage = (content: string, attachment?: File) => {
+  const normalizedContent = content.replace(/\s+/g, ' ').trim();
+
+  if (normalizedContent) {
+    return normalizedContent.length > 60
+      ? `${normalizedContent.slice(0, 57).trimEnd()}...`
+      : normalizedContent;
+  }
+
+  if (attachment?.name) {
+    const nameWithoutExtension = attachment.name.replace(/\.[^/.]+$/, '').trim();
+    const fallback = nameWithoutExtension || attachment.name;
+    return `File: ${fallback}`.slice(0, 60).trimEnd();
+  }
+
+  return 'New Chat';
+};
 
 const ChatPage: React.FC = () => {
   const [input, setInput] = useState('');
@@ -19,12 +43,28 @@ const ChatPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
+      const initialContent = input.trim();
+      const initialAttachment = attachment ?? undefined;
+
       // Create a new chat
       const newChat = await createChat();
       if (!newChat) return;
 
       // Send the first message
-      await sendMessage(newChat.id, input.trim(), attachment ?? undefined);
+      await sendMessage(newChat.id, initialContent, initialAttachment);
+
+      try {
+        const chat = await chatService.getChat(newChat.id);
+        if (chat && isDefaultTitle(chat.title)) {
+          const firstMessageTitle = buildTitleFromFirstMessage(initialContent, initialAttachment);
+          if (firstMessageTitle && !isDefaultTitle(firstMessageTitle)) {
+            await chatService.updateChat(newChat.id, firstMessageTitle);
+            window.dispatchEvent(new CustomEvent('chat-updated', { detail: { chatId: newChat.id } }));
+          }
+        }
+      } catch {
+        // Keep conversation flow uninterrupted if fallback rename fails.
+      }
 
       setInput('');
       setAttachment(null);

@@ -17,7 +17,18 @@ const MainLayout = ({ children }: { children: React.ReactNode }) => {
     : t('fallbackChat');
 
   useEffect(() => {
-    fetchChats();
+    void fetchChats(true);
+  }, [fetchChats]);
+
+  useEffect(() => {
+    const handleChatUpdated = () => {
+      void fetchChats(true);
+    };
+
+    window.addEventListener('chat-updated', handleChatUpdated);
+    return () => {
+      window.removeEventListener('chat-updated', handleChatUpdated);
+    };
   }, [fetchChats]);
 
   const handleCreateChat = async () => {

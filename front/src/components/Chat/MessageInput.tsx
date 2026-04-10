@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
 
 interface MessageInputProps {
@@ -11,7 +11,26 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
   const [message, setMessage] = useState('');
   const [attachment, setAttachment] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const hasInput = Boolean(message.trim() || attachment);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      const frame = requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [loading]);
 
   const handleSend = () => {
     if (message.trim() || attachment) {
@@ -21,6 +40,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
     }
   };
 
@@ -43,6 +65,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
     }
 
     setAttachment(selectedFile);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -81,6 +106,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       )}
       <div className="relative">
         <textarea
+          ref={textareaRef}
+          autoFocus
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={handleKeyDown}
