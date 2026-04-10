@@ -16,17 +16,27 @@ let lastValidationSuccess = false;
 
 const hasPineconeConfig = (): boolean => Boolean(config.PINECONE_API_KEY && config.PINECONE_INDEX);
 
-const hasValidOpenAIKey = (): boolean => {
-  const key = config.OPENAI_API_KEY.trim();
-  return key.startsWith('sk-');
-};
+const hasOpenAIConfig = (): boolean => Boolean(config.OPENAI_API_KEY.trim());
+
+const hasOllamaConfig = (): boolean =>
+  Boolean(config.OLLAMA_BASE_URL.trim() && config.OLLAMA_CHAT_MODEL.trim() && config.OLLAMA_EMBEDDING_MODEL.trim());
+
+const getAiProviderLabel = (): string => (config.AI_PROVIDER === 'ollama' ? 'Ollama' : 'OpenAI');
 
 const getBaseDisabledReason = (): string | null => {
   if (!hasPineconeConfig()) {
     return 'Missing PINECONE_API_KEY or PINECONE_INDEX';
   }
 
-  if (!hasValidOpenAIKey()) {
+  if (config.AI_PROVIDER === 'ollama') {
+    if (!hasOllamaConfig()) {
+      return 'OLLAMA_BASE_URL, OLLAMA_CHAT_MODEL, or OLLAMA_EMBEDDING_MODEL is missing';
+    }
+
+    return null;
+  }
+
+  if (!hasOpenAIConfig()) {
     return 'OPENAI_API_KEY is missing or invalid';
   }
 
@@ -178,7 +188,7 @@ export const vectorStoreService = {
     text: string;
   }): Promise<{ chunkCount: number; vectorStoreId: string }> => {
     if (!vectorStoreService.isEnabled()) {
-      throw new Error('Vector store is not enabled. Set valid OpenAI and Pinecone configuration.');
+      throw new Error(`Vector store is not enabled. Set valid ${getAiProviderLabel()} and Pinecone configuration.`);
     }
 
     const client = getPineconeClient();

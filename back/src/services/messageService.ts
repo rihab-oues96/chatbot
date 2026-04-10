@@ -125,6 +125,10 @@ export const messageService = {
 
       aiResponse = await aiApi.chat(promptContent, history, contextChunks);
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error('[Message Service] AI Response Error:', errorMessage);
+      console.error('[Message Service] Full Error:', error);
+      
       aiResponse = 'Sorry, I encountered an error. Please try again.';
     }
 

@@ -75,7 +75,7 @@ const startServer = async () => {
     }
   } else {
     console.warn(
-      '⚠️  Vector retrieval is disabled. Set valid OPENAI_API_KEY, PINECONE_API_KEY, and PINECONE_INDEX to enable it.'
+      `⚠️  Vector retrieval is disabled. Set valid ${config.AI_PROVIDER === 'ollama' ? 'OLLAMA_BASE_URL, OLLAMA_CHAT_MODEL, and OLLAMA_EMBEDDING_MODEL' : 'OPENAI_API_KEY'} plus PINECONE_API_KEY and PINECONE_INDEX to enable it.`
     );
   }
 
