@@ -10,6 +10,7 @@ import { chatModel } from '../models/Chat';
 
 const aiApi = new ChatGPTAPI();
 const DEFAULT_CHAT_TITLE = 'New Chat';
+const VECTOR_DIMENSION_MISMATCH_PATTERN = /Vector dimension\s+\d+\s+does not match the dimension of the index\s+\d+/i;
 
 const isReadableFileName = (name: string) => {
   const trimmedName = name.trim();
@@ -58,10 +59,6 @@ export const messageService = {
   sendMessage: async (chatId: string, userId: string, content: string, attachment?: MessageAttachment) => {
     const previousMessages = await messageModel.findByChatId(chatId);
     const nextMessageIndex = previousMessages.length + 1;
-    const history = previousMessages.map((message) => ({
-      role: message.role,
-      content: message.content,
-    }));
 
     const normalizedAttachment = attachment
       ? {
@@ -123,48 +120,96 @@ export const messageService = {
       }
     }
 
-    if (normalizedAttachment && ingestedFile && vectorStoreService.isEnabled()) {
-      try {
-        await ingestionService.markProcessing(ingestedFile.id);
+    if (normalizedAttachment && ingestedFile) {
+      if (!vectorStoreService.isEnabled()) {
+        const status = vectorStoreService.getStatus();
+        const reason = status.disabledReason || 'Vector store is disabled for this session';
+        const failedRecord = await ingestionService.markFailed(ingestedFile.id, reason);
+        if (failedRecord) {
+          ingestedFile = failedRecord;
+        }
+        console.warn(`[Message Service] Skipping vector indexing for file ${ingestedFile.id}: ${reason}`);
+      } else {
+        try {
+          const processingRecord = await ingestionService.markProcessing(ingestedFile.id);
+          if (processingRecord) {
+            ingestedFile = processingRecord;
+          }
 
-        const extractedText = await vectorStoreService.extractText(
-          normalizedAttachment.path,
-          normalizedAttachment.mimeType
-        );
+          const extractedText = await vectorStoreService.extractText(
+            normalizedAttachment.path,
+            normalizedAttachment.mimeType
+          );
 
-        const result = await vectorStoreService.indexDocument({
-          chatId,
-          messageId: userMessage.id,
-          fileId: ingestedFile.id,
-          userId,
-          originalName: normalizedAttachment.originalName,
-          text: extractedText,
-        });
+          console.log('EXTRACTED TEXT PREVIEW:', extractedText.slice(0, 300));
 
-        await ingestionService.markIndexed(ingestedFile.id, {
-          vectorStoreId: result.vectorStoreId,
-          chunkCount: result.chunkCount,
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Failed to index uploaded file';
-        await ingestionService.markFailed(ingestedFile.id, message);
+          const result = await vectorStoreService.indexDocument({
+            chatId,
+            messageId: userMessage.id,
+            fileId: ingestedFile.id,
+            userId,
+            originalName: normalizedAttachment.originalName,
+            text: extractedText,
+          });
+
+          const indexedRecord = await ingestionService.markIndexed(ingestedFile.id, {
+            vectorStoreId: result.vectorStoreId,
+            chunkCount: result.chunkCount,
+          });
+          if (indexedRecord) {
+            ingestedFile = indexedRecord;
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Failed to index uploaded file';
+          const failedRecord = await ingestionService.markFailed(ingestedFile.id, message);
+          if (failedRecord) {
+            ingestedFile = failedRecord;
+          }
+          console.error(`[Message Service] Failed to index file ${ingestedFile.id}: ${message}`);
+        }
       }
     }
 
     // Get AI response
     let aiResponse = '';
+    let contextChunks: string[] = [];
+
     try {
-      const contextChunks = await vectorStoreService.queryRelevantChunks({
+      contextChunks = await vectorStoreService.queryRelevantChunks({
         chatId,
         query: promptContent,
       });
 
-      aiResponse = await aiApi.chat(promptContent, history, contextChunks);
+      console.log(
+        `[Message Service] Retrieval Debug chatId=${chatId} queryPreview=${JSON.stringify(
+          promptContent.slice(0, 120)
+        )} chunkCount=${contextChunks.length}`
+      );
+
+      if (contextChunks.length > 0) {
+        console.log(
+          `[Message Service] Retrieval Debug firstChunkPreview=${JSON.stringify(
+            contextChunks[0].slice(0, 200)
+          )}`
+        );
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error('[Message Service] Retrieval Error:', errorMessage);
+      console.error('[Message Service] Full Retrieval Error:', error);
+
+      if (VECTOR_DIMENSION_MISMATCH_PATTERN.test(errorMessage)) {
+        vectorStoreService.disableForSession(`Validation failed: ${errorMessage}`);
+      }
+    }
+
+    try {
+      aiResponse = await aiApi.chat(promptContent, contextChunks);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.error('[Message Service] AI Response Error:', errorMessage);
       console.error('[Message Service] Full Error:', error);
-      
+
       aiResponse = 'Sorry, I encountered an error. Please try again.';
     }
 

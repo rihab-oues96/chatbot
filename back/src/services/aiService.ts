@@ -1,36 +1,36 @@
-import axios from 'axios';
-import OpenAI from 'openai';
-import { config } from '../config/env';
+import axios from "axios";
+import OpenAI from "openai";
+import { config } from "../config/env";
 
-type ChatHistoryItem = {
-  role: 'user' | 'assistant';
-  content: string;
-};
+const isOllamaEnabled = (): boolean => config.AI_PROVIDER === "ollama";
 
-const isOllamaEnabled = (): boolean => config.AI_PROVIDER === 'ollama';
+const getOpenAIClient = (): OpenAI =>
+  new OpenAI({ apiKey: config.OPENAI_API_KEY });
 
-const getOpenAIClient = (): OpenAI => new OpenAI({ apiKey: config.OPENAI_API_KEY });
-
-const getOllamaBaseUrl = (): string => config.OLLAMA_BASE_URL.replace(/\/$/, '');
+const getOllamaBaseUrl = (): string =>
+  config.OLLAMA_BASE_URL.replace(/\/$/, "");
 
 export class ChatGPTAPI {
   async embed(text: string): Promise<number[]> {
     if (isOllamaEnabled()) {
-      const response = await axios.post(`${getOllamaBaseUrl()}/api/embeddings`, {
-        model: config.OLLAMA_EMBEDDING_MODEL,
-        prompt: text,
-      });
+      const response = await axios.post(
+        `${getOllamaBaseUrl()}/api/embeddings`,
+        {
+          model: config.OLLAMA_EMBEDDING_MODEL,
+          prompt: text,
+        },
+      );
 
       const vector = response.data?.embedding;
       if (!Array.isArray(vector) || !vector.length) {
-        throw new Error('Embedding response is empty');
+        throw new Error("Embedding response is empty");
       }
 
       return vector;
     }
 
     if (!config.OPENAI_API_KEY) {
-      throw new Error('OPENAI_API_KEY is not configured');
+      throw new Error("OPENAI_API_KEY is not configured");
     }
 
     const openai = getOpenAIClient();
@@ -41,91 +41,75 @@ export class ChatGPTAPI {
 
     const vector = response.data[0]?.embedding;
     if (!vector) {
-      throw new Error('Embedding response is empty');
+      throw new Error("Embedding response is empty");
     }
 
     return vector;
   }
 
-  async chat(userMessage: string, history: ChatHistoryItem[] = [], contextChunks: string[] = []): Promise<string> {
-    if (isOllamaEnabled()) {
-      const contextSection = contextChunks.length
-        ? `\n\nKnowledge snippets from uploaded files:\n${contextChunks
-            .slice(0, 6)
-            .map((chunk, index) => `[${index + 1}] ${chunk}`)
-            .join('\n\n')}`
-        : '';
+  async chat(question: string, contextChunks: string[] = []): Promise<string> {
+    const context = contextChunks.join("\n\n---\n\n");
+    const prompt = `You are a helpful assistant.
 
+Use ONLY the context below to answer.
+
+If the answer is not in the context, say "I don't know".
+
+Context:
+${context}
+
+Question:
+${question}`;
+
+    if (isOllamaEnabled()) {
       const response = await axios.post(`${getOllamaBaseUrl()}/api/chat`, {
         model: config.OLLAMA_CHAT_MODEL,
         stream: false,
         messages: [
           {
-            role: 'system',
-            content:
-              'You are a helpful assistant for a business chatbot. Keep answers concise and accurate.' +
-              contextSection +
-              '\n\nUse the snippets when relevant. If snippets do not answer the question, say you are unsure instead of guessing.',
+            role: "system",
+            content: "You are a helpful assistant.",
           },
-          ...history.slice(-10).map((message) => ({
-            role: message.role,
-            content: message.content,
-          })),
-          {
-            role: 'user',
-            content: userMessage,
-          },
+          { role: "user", content: prompt },
         ],
         options: {
-          temperature: 0.4,
+          temperature: 0,
         },
       });
 
-      const outputText = response.data?.message?.content?.trim() || response.data?.response?.trim();
+      const outputText =
+        response.data?.message?.content?.trim() ||
+        response.data?.response?.trim();
       if (!outputText) {
-        throw new Error('Empty response from Ollama');
+        throw new Error("Empty response from Ollama");
       }
 
       return outputText;
     }
 
     if (!config.OPENAI_API_KEY) {
-      throw new Error('OPENAI_API_KEY is not configured');
+      throw new Error("OPENAI_API_KEY is not configured");
     }
-
-    const contextSection = contextChunks.length
-      ? `\n\nKnowledge snippets from uploaded files:\n${contextChunks
-          .slice(0, 6)
-          .map((chunk, index) => `[${index + 1}] ${chunk}`)
-          .join('\n\n')}`
-      : '';
 
     const openai = getOpenAIClient();
     const response = await openai.chat.completions.create({
       model: config.OPENAI_MODEL,
       messages: [
         {
-          role: 'system',
-          content:
-            'You are a helpful assistant for a business chatbot. Keep answers concise and accurate.' +
-            contextSection +
-            '\n\nUse the snippets when relevant. If snippets do not answer the question, say you are unsure instead of guessing.',
+          role: "system",
+          content: "You are a helpful assistant.",
         },
-        ...history.slice(-10).map((message) => ({
-          role: message.role,
-          content: message.content,
-        })),
         {
-          role: 'user',
-          content: userMessage,
+          role: "user",
+          content: prompt,
         },
       ],
-      temperature: 0.4,
+      temperature: 0,
     });
 
     const outputText = response.choices[0]?.message?.content?.trim();
     if (!outputText) {
-      throw new Error('Empty response from OpenAI');
+      throw new Error("Empty response from OpenAI");
     }
 
     return outputText;
