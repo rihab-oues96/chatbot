@@ -28,12 +28,57 @@ npm start
 6. Question retrieval queries Pinecone with same `chatId` namespace.
 7. Prompt is built from retrieved chunks only.
 
+## Admin Backoffice (Knowledge Base)
+
+Admins upload files that every chat can draw on. They are indexed in the shared
+Pinecone namespace `knowledge-base`, and each question searches that namespace
+together with the chat's own namespace, keeping the best `VECTOR_TOP_K` matches.
+
+Grant the role to an account that has already registered:
+
+```bash
+npm run make-admin -- user@example.com            # grant
+npm run make-admin -- user@example.com --revoke   # remove
+```
+
+The admin site is separate from the user site: its own origin
+(`http://admin.localhost:5174` in development, `npm run dev:admin` in `front`)
+and its own login, `POST /api/auth/admin/login`, which refuses accounts without
+the admin role before any token is issued. Every `/api/admin` request then
+needs all three of: a token issued by that admin login, a browser origin listed
+in `ADMIN_ORIGIN`, and an account that still has the admin role.
+
+The admin site has three pages: documents, questions the system could not
+answer, and all conversations (`GET /api/admin/questions`, `GET /api/admin/chats`).
+
+Endpoints (all require an admin token):
+
+- `GET /api/admin/files` - list knowledge base files with their status
+- `POST /api/admin/files` - upload up to 10 files (field `files`, 25 MB each)
+- `POST /api/admin/files/:fileId/reprocess` - extract and index a file again
+- `DELETE /api/admin/files/:fileId` - remove the file and its vectors
+
+Uploads return immediately; extraction and indexing run in the background, one
+file at a time, and the file status moves `queued` -> `processing` -> `indexed`
+or `failed`. Files are stored in `storage/knowledge`, which is not served
+publicly. Work interrupted by a restart is marked `failed` and can be retried.
+
 ## Supported File Types
 
 - PDF (`application/pdf`)
 - CSV (`text/csv`)
+- PNG (`image/png`)
+- JPG/JPEG (`image/jpeg`)
+- WebP (`image/webp`)
 
 Upload rules are enforced in file upload middleware.
+
+## OCR Notes
+
+- Image uploads (PNG/JPG/JPEG/WebP) are OCR-processed with `tesseract.js` before chunking/indexing.
+- PDF extraction uses `pdf-parse` for text-based PDFs.
+- For scanned PDFs (image-only), backend attempts OCR fallback by converting pages with `pdftoppm` then running OCR.
+- If `pdftoppm` is not installed on the server, scanned PDF OCR cannot run. In that case, upload image files directly to use OCR.
 
 ## Health Endpoints
 

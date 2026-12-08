@@ -3,6 +3,7 @@ import { config } from './src/config/env';
 import { connectDatabase } from './src/config/database';
 import { vectorStoreService } from './src/services/vectorStoreService';
 import { runtimeConfig } from './src/config/runtime';
+import { knowledgeService } from './src/services/knowledgeService';
 
 const PORT = Number(config.PORT);
 const MAX_PORT_ATTEMPTS = 5;
@@ -56,6 +57,14 @@ const startServer = async () => {
       console.error(`⚠️  DB error: ${error.name}: ${error.message}`);
     } else {
       console.error('⚠️  DB error:', error);
+    }
+  }
+
+  if (databaseConnected) {
+    try {
+      await knowledgeService.recoverInterrupted();
+    } catch (error) {
+      console.error('⚠️  Could not check for interrupted knowledge base files:', error);
     }
   }
 

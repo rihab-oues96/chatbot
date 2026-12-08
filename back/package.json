@@ -8,7 +8,8 @@
     "start": "tsx ./server.ts",
     "dev": "nodemon --watch src --exec tsx ./server.ts",
     "build": "tsc",
-    "lint": "eslint src/**/*.ts"
+    "lint": "eslint src/**/*.ts",
+    "make-admin": "tsx ./scripts/makeAdmin.ts"
   },
   "dependencies": {
     "@pinecone-database/pinecone": "^4.1.0",
@@ -16,12 +17,15 @@
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
+    "exceljs": "^4.4.0",
     "express": "^4.18.2",
     "jsonwebtoken": "^9.0.0",
+    "mammoth": "^1.13.0",
     "mongoose": "^9.3.3",
     "multer": "^2.1.1",
     "openai": "^6.33.0",
-    "pdf-parse": "^1.1.1"
+    "pdf-parse": "^1.1.1",
+    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.2",

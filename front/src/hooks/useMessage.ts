@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import * as messageService from '../services/messageService';
-import type { Message } from '../types';
+import type { Message, MessageFeedback } from '../types';
 import { useNotification } from './useNotification';
 import { useTranslation } from './useTranslation';
 
@@ -132,6 +132,31 @@ export const useMessage = () => {
     }
   }, [activeChatId, showSuccess, showError, t]);
 
+  // Optimistic: the thumb flips immediately and reverts if the request fails.
+  const setFeedback = useCallback(async (messageId: string, value: MessageFeedback | null) => {
+    const apply = (next: MessageFeedback | undefined) => {
+      setMessages((prevMessages) => {
+        const nextMessages = prevMessages.map((message) =>
+          message.id === messageId ? { ...message, feedback: next } : message,
+        );
+        if (activeChatId) {
+          messagesCache.set(activeChatId, nextMessages);
+        }
+        return nextMessages;
+      });
+    };
+
+    const previous = messages.find((message) => message.id === messageId)?.feedback;
+    apply(value ?? undefined);
+
+    try {
+      await messageService.messageService.setFeedback(messageId, value);
+    } catch (feedbackError) {
+      apply(previous);
+      showError(feedbackError instanceof Error ? feedbackError.message : t('errFeedback'));
+    }
+  }, [activeChatId, messages, showError, t]);
+
   const clearMessages = useCallback(() => {
     setMessages([]);
   }, []);
@@ -145,6 +170,7 @@ export const useMessage = () => {
     fetchMessages,
     sendMessage,
     deleteMessage,
+    setFeedback,
     clearMessages,
   };
 };

@@ -6,6 +6,7 @@ import { useAuth } from "../../hooks/useAuth.ts";
 import { useTranslation } from "../../hooks/useTranslation.ts";
 import { APP_PATHS } from "../../routes/paths";
 import { loginSchema } from "../../types/authSchemas";
+import { IS_ADMIN_APP } from "../../config/appTarget";
 
 const LoginPage: React.FC = () => {
   const [localError, setLocalError] = useState("");
@@ -34,7 +35,7 @@ const LoginPage: React.FC = () => {
 
       try {
         await login(values.email, values.password);
-        navigate(APP_PATHS.CHAT, { replace: true });
+        navigate(IS_ADMIN_APP ? APP_PATHS.ROOT : APP_PATHS.CHAT, { replace: true });
       } catch (submitError) {
         const message =
           submitError instanceof Error
@@ -60,10 +61,11 @@ const LoginPage: React.FC = () => {
     <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,#0f172a,#164e63_45%,#0f172a)] px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-white/20 bg-white/95 p-6 shadow-2xl backdrop-blur md:p-8">
         <h1 className="text-center text-3xl font-bold tracking-tight text-slate-900">
-          {t('authWelcomeBack')}
+          {t(IS_ADMIN_APP ? 'adminBackofficeTitle' : 'authWelcomeBack')}
         </h1>
+        
         <p className="mt-2 text-center text-sm text-slate-500">
-          {t('authSignInHint')}
+          {t(IS_ADMIN_APP ? 'adminSignInHint' : 'authSignInHint')}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-4">
@@ -133,15 +135,17 @@ const LoginPage: React.FC = () => {
           </button>
         </form>
 
-        <div className="mt-5 text-center text-sm text-slate-600">
-          {t('authNoAccount')} {" "}
-          <Link
-            to={APP_PATHS.REGISTER}
-            className="font-semibold text-cyan-700 underline underline-offset-2 hover:text-cyan-800"
-          >
-            {t('authSignUp')}
-          </Link>
-        </div>
+        {!IS_ADMIN_APP && (
+          <div className="mt-5 text-center text-sm text-slate-600">
+            {t('authNoAccount')} {" "}
+            <Link
+              to={APP_PATHS.REGISTER}
+              className="font-semibold text-cyan-700 underline underline-offset-2 hover:text-cyan-800"
+            >
+              {t('authSignUp')}
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

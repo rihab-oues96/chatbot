@@ -20,6 +20,14 @@ const toUserFriendlyMessage = (error: AxiosError): string => {
     | string
     | undefined;
 
+  const serverMessage =
+    typeof data === 'object' && data !== null ? data.error || data.message : undefined;
+
+  // For these statuses the server's explanation is specific and safe to show.
+  if (serverMessage && (status === 400 || status === 403 || status === 409 || status === 413 || status === 429)) {
+    return serverMessage;
+  }
+
   if (status === 400) {
     return 'Please check your input and try again.';
   }

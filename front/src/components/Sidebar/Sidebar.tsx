@@ -5,6 +5,7 @@ import { useModal } from "../../hooks/useModal";
 import { useAuth } from "../../hooks/useAuth";
 import { useTranslation } from '../../hooks/useTranslation';
 import type { Chat } from "../../types";
+import { ADMIN_APP_URL } from "../../config/appTarget";
 
 interface SidebarProps {
   onSelectChat: (chatId: string) => void;
@@ -105,6 +106,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <p className="truncate text-sm font-medium text-slate-800">{user?.username || t('commonUser')}</p>
               </div>
             </button>
+            {user?.role === 'admin' && (
+              <button
+                onClick={() => {
+                  setIsProfileMenuOpen(false);
+                  window.location.assign(ADMIN_APP_URL);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                </svg>
+                {t('sidebarAdmin')}
+              </button>
+            )}
             <div className="my-1 border-t border-slate-200" />
             <button
               onClick={() => {

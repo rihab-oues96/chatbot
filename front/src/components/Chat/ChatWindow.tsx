@@ -51,6 +51,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ chatId }) => {
     isPreparingReply,
     fetchMessages,
     sendMessage,
+    setFeedback,
   } = useMessage();
   const renamedChatsRef = React.useRef<Set<string>>(new Set());
 
@@ -106,7 +107,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ chatId }) => {
       {isFetchingMessages ? (
         <ChatPageSkeleton />
       ) : (
-        <MessageList messages={messages} isPreparingReply={isPreparingReply} />
+        <MessageList messages={messages} isPreparingReply={isPreparingReply} onFeedback={setFeedback} />
       )}
       <MessageInput
         onSendMessage={handleSendMessage}

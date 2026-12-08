@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import fs from 'fs/promises';
 import { messageService } from '../services/messageService';
 import { AppError, asyncHandler } from '../middleware/errorHandler';
 import { HTTP_STATUS, SUCCESS_MESSAGES } from '../config/constants';
@@ -17,6 +18,16 @@ export const messageController = {
 
     if (!textContent && !uploadedFile) {
       throw new AppError(HTTP_STATUS.BAD_REQUEST, 'Message content or attachment is required');
+    }
+
+    try {
+      await messageService.assertWithinDailyLimits(userId, req.user!.role, Boolean(uploadedFile));
+    } catch (error) {
+      // The upload is already on disk by the time the limit is checked.
+      if (uploadedFile) {
+        await fs.rm(uploadedFile.path, { force: true });
+      }
+      throw error;
     }
 
     const attachment = uploadedFile
@@ -43,6 +54,19 @@ export const messageController = {
     res.status(HTTP_STATUS.OK).json({
       success: true,
       data: messages,
+    });
+  }),
+
+  setFeedback: asyncHandler(async (req: Request, res: Response) => {
+    const { value } = req.body ?? {};
+    if (value !== 'up' && value !== 'down' && value !== null) {
+      throw new AppError(HTTP_STATUS.BAD_REQUEST, 'Feedback must be "up", "down" or null');
+    }
+
+    const message = await messageService.setFeedback(req.params.messageId, req.userId!, value);
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      data: message,
     });
   }),
 

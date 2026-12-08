@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
+import { ATTACHMENT_ACCEPT_ATTRIBUTE, isAllowedAttachmentFile } from '../../config/attachments';
 
 interface MessageInputProps {
   onSendMessage: (message: string, attachment?: File) => void;
@@ -53,10 +54,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       return;
     }
 
-    const hasAllowedType = selectedFile.type === 'application/pdf' || selectedFile.type === 'text/csv';
-    const hasAllowedExtension = selectedFile.name.toLowerCase().endsWith('.pdf') || selectedFile.name.toLowerCase().endsWith('.csv');
-
-    if (!hasAllowedType && !hasAllowedExtension) {
+    if (!isAllowedAttachmentFile(selectedFile)) {
       setAttachment(null); 
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -82,7 +80,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       <input
         ref={fileInputRef}
         type="file"
-        accept=".csv,application/pdf,text/csv,.pdf"
+          accept={ATTACHMENT_ACCEPT_ATTRIBUTE}
         className="hidden"
         onChange={handleFileChange}
         disabled={loading}

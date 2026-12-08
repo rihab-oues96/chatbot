@@ -4,6 +4,7 @@ import { useChat } from '../../hooks/useChat';
 import { useMessage } from '../../hooks/useMessage';
 import { useTranslation } from '../../hooks/useTranslation';
 import { chatService } from '../../services/chatService';
+import { ATTACHMENT_ACCEPT_ATTRIBUTE, isAllowedAttachmentFile } from '../../config/attachments';
 
 const isDefaultTitle = (title: string) => {
   const normalized = title.trim().toLowerCase();
@@ -95,10 +96,7 @@ const ChatPage: React.FC = () => {
       return;
     }
 
-    const hasAllowedType = selectedFile.type === 'application/pdf' || selectedFile.type === 'text/csv';
-    const hasAllowedExtension = selectedFile.name.toLowerCase().endsWith('.pdf') || selectedFile.name.toLowerCase().endsWith('.csv');
-
-    if (!hasAllowedType && !hasAllowedExtension) {
+    if (!isAllowedAttachmentFile(selectedFile)) {
       setAttachment(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -120,7 +118,7 @@ const ChatPage: React.FC = () => {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".csv,application/pdf,text/csv,.pdf"
+          accept={ATTACHMENT_ACCEPT_ATTRIBUTE}
           className="hidden"
           onChange={handleFileChange}
           disabled={isSubmitting}
