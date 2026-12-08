@@ -28,6 +28,11 @@ export const messageService = {
     return response.data.data;
   },
 
+  setFeedback: async (messageId: string, value: 'up' | 'down' | null) => {
+    const response = await apiClient.put(`/messages/${messageId}/feedback`, { value });
+    return response.data.data;
+  },
+
   deleteMessage: async (messageId: string) => {
     const response = await apiClient.delete(`/messages/${messageId}`);
     return response.data.success;

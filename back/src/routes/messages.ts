@@ -9,6 +9,7 @@ router.use(authenticate);
 
 router.post('/', messageUpload.single('attachment'), messageController.sendMessage);
 router.get('/:chatId', messageController.getChatMessages);
+router.put('/:messageId/feedback', messageController.setFeedback);
 router.delete('/:messageId', messageController.deleteMessage);
 
 export default router;

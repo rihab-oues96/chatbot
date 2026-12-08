@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
+import { ATTACHMENT_ACCEPT_ATTRIBUTE, isAllowedAttachmentFile } from '../../config/attachments';
 
 interface MessageInputProps {
   onSendMessage: (message: string, attachment?: File) => void;
@@ -11,7 +12,26 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
   const [message, setMessage] = useState('');
   const [attachment, setAttachment] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const hasInput = Boolean(message.trim() || attachment);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      const frame = requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [loading]);
 
   const handleSend = () => {
     if (message.trim() || attachment) {
@@ -21,6 +41,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
     }
   };
 
@@ -31,10 +54,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       return;
     }
 
-    const hasAllowedType = selectedFile.type === 'application/pdf' || selectedFile.type === 'text/csv';
-    const hasAllowedExtension = selectedFile.name.toLowerCase().endsWith('.pdf') || selectedFile.name.toLowerCase().endsWith('.csv');
-
-    if (!hasAllowedType && !hasAllowedExtension) {
+    if (!isAllowedAttachmentFile(selectedFile)) {
       setAttachment(null); 
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -43,6 +63,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
     }
 
     setAttachment(selectedFile);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -57,7 +80,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       <input
         ref={fileInputRef}
         type="file"
-        accept=".csv,application/pdf,text/csv,.pdf"
+          accept={ATTACHMENT_ACCEPT_ATTRIBUTE}
         className="hidden"
         onChange={handleFileChange}
         disabled={loading}
@@ -81,6 +104,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, loadi
       )}
       <div className="relative">
         <textarea
+          ref={textareaRef}
+          autoFocus
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={handleKeyDown}

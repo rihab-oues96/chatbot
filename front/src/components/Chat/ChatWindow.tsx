@@ -3,10 +3,34 @@ import { MessageList } from "./MessageList";
 import { MessageInput } from "./MessageInput";
 import { useMessage } from "../../hooks/useMessage.ts";
 import { useTranslation } from '../../hooks/useTranslation';
+import { chatService } from '../../services/chatService';
 
 interface ChatWindowProps {
   chatId: string | null;
 }
+
+const isDefaultTitle = (title: string) => {
+  const normalized = title.trim().toLowerCase();
+  return normalized === '' || normalized === 'new chat' || normalized === 'new conversation' || normalized === 'untitled';
+};
+
+const buildTitleFromFirstMessage = (content: string, attachment?: File) => {
+  const normalizedContent = content.replace(/\s+/g, ' ').trim();
+
+  if (normalizedContent) {
+    return normalizedContent.length > 60
+      ? `${normalizedContent.slice(0, 57).trimEnd()}...`
+      : normalizedContent;
+  }
+
+  if (attachment?.name) {
+    const nameWithoutExtension = attachment.name.replace(/\.[^/.]+$/, '').trim();
+    const fallback = nameWithoutExtension || attachment.name;
+    return `File: ${fallback}`.slice(0, 60).trimEnd();
+  }
+
+  return 'New Chat';
+};
 
 const ChatPageSkeleton: React.FC = () => {
   return (
@@ -27,7 +51,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ chatId }) => {
     isPreparingReply,
     fetchMessages,
     sendMessage,
+    setFeedback,
   } = useMessage();
+  const renamedChatsRef = React.useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (chatId) {
@@ -38,6 +64,28 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ chatId }) => {
   const handleSendMessage = async (content: string, attachment?: File) => {
     if (chatId) {
       await sendMessage(chatId, content, attachment);
+
+      if (renamedChatsRef.current.has(chatId)) {
+        return;
+      }
+
+      try {
+        const chat = await chatService.getChat(chatId);
+        if (!chat || !isDefaultTitle(chat.title)) {
+          return;
+        }
+
+        const firstMessageTitle = buildTitleFromFirstMessage(content, attachment);
+        if (!firstMessageTitle || isDefaultTitle(firstMessageTitle)) {
+          return;
+        }
+
+        await chatService.updateChat(chatId, firstMessageTitle);
+        renamedChatsRef.current.add(chatId);
+        window.dispatchEvent(new CustomEvent('chat-updated', { detail: { chatId } }));
+      } catch {
+        // Ignore fallback rename failures and keep chat flow uninterrupted.
+      }
     }
   };
 
@@ -59,7 +107,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ chatId }) => {
       {isFetchingMessages ? (
         <ChatPageSkeleton />
       ) : (
-        <MessageList messages={messages} isPreparingReply={isPreparingReply} />
+        <MessageList messages={messages} isPreparingReply={isPreparingReply} onFeedback={setFeedback} />
       )}
       <MessageInput
         onSendMessage={handleSendMessage}

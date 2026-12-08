@@ -24,6 +24,16 @@ export const authController = {
     });
   }),
 
+  adminLogin: asyncHandler(async (req: Request, res: Response) => {
+    const { email, password } = req.body;
+    const result = await authService.adminLogin({ email, password });
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      message: SUCCESS_MESSAGES.LOGIN_SUCCESS,
+      data: result,
+    });
+  }),
+
   getProfile: asyncHandler(async (req: Request, res: Response) => {
     const userId = req.userId!;
     const user = await authService.getProfile(userId);

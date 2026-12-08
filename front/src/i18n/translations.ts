@@ -1,7 +1,10 @@
+import { adminTranslations } from './adminTranslations';
+
 export type Language = 'en' | 'fr' | 'ar';
 
 export const translations = {
   en: {
+    ...adminTranslations.en,
     commonLanguage: 'Language',
     commonEnglish: 'English',
     commonFrench: 'French',
@@ -85,8 +88,10 @@ export const translations = {
 
     fallbackConversation: 'Conversation',
     fallbackChat: 'Chat',
+
   },
   fr: {
+    ...adminTranslations.fr,
     commonLanguage: 'Langue',
     commonEnglish: 'Anglais',
     commonFrench: 'Francais',
@@ -170,8 +175,10 @@ export const translations = {
 
     fallbackConversation: 'Conversation',
     fallbackChat: 'Discussion',
+
   },
   ar: {
+    ...adminTranslations.ar,
     commonLanguage: 'اللغة',
     commonEnglish: 'الإنجليزية',
     commonFrench: 'الفرنسية',
@@ -255,6 +262,7 @@ export const translations = {
 
     fallbackConversation: 'المحادثة',
     fallbackChat: 'دردشة',
+
   },
 } as const;
 

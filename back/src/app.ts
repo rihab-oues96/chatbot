@@ -9,10 +9,12 @@ import { vectorStoreService } from './services/vectorStoreService';
 import authRoutes from './routes/auth';
 import chatRoutes from './routes/chats';
 import messageRoutes from './routes/messages';
+import adminRoutes from './routes/admin';
 
 const app: Express = express();
 
-const allowedOrigins = config.CORS_ORIGIN.split(',')
+const allowedOrigins = `${config.CORS_ORIGIN},${config.ADMIN_ORIGIN}`
+  .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
@@ -48,6 +50,7 @@ app.use(logger);
 app.use('/api/auth', authRoutes);
 app.use('/api/chats', chatRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Health check
 app.get('/api/health', (_req, res: Response) => {

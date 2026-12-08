@@ -15,15 +15,9 @@ export const LanguageToggle: React.FC = () => {
         aria-label={t("commonLanguage")}
         title={t("commonLanguage")}
       >
-        <option value="en">
-          <span>🇺🇸 </span> {t("commonEnglish")}
-        </option>
-        <option value="fr">
-          <span>🇫🇷 </span> {t("commonFrench")}
-        </option>
-        <option value="ar">
-          <span>🇹🇳 </span> {t("commonArabic")}
-        </option>
+        <option value="en">🇺🇸 {t("commonEnglish")}</option>
+        <option value="fr">🇫🇷 {t("commonFrench")}</option>
+        <option value="ar">🇹🇳 {t("commonArabic")}</option>
       </select>
     </label>
   );

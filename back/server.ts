@@ -3,6 +3,7 @@ import { config } from './src/config/env';
 import { connectDatabase } from './src/config/database';
 import { vectorStoreService } from './src/services/vectorStoreService';
 import { runtimeConfig } from './src/config/runtime';
+import { knowledgeService } from './src/services/knowledgeService';
 
 const PORT = Number(config.PORT);
 const MAX_PORT_ATTEMPTS = 5;
@@ -59,6 +60,14 @@ const startServer = async () => {
     }
   }
 
+  if (databaseConnected) {
+    try {
+      await knowledgeService.recoverInterrupted();
+    } catch (error) {
+      console.error('⚠️  Could not check for interrupted knowledge base files:', error);
+    }
+  }
+
   if (vectorStoreService.isEnabled()) {
     try {
       await vectorStoreService.validateConfiguration();
@@ -75,7 +84,7 @@ const startServer = async () => {
     }
   } else {
     console.warn(
-      '⚠️  Vector retrieval is disabled. Set valid OPENAI_API_KEY, PINECONE_API_KEY, and PINECONE_INDEX to enable it.'
+      `⚠️  Vector retrieval is disabled. Set valid ${config.AI_PROVIDER === 'ollama' ? 'OLLAMA_BASE_URL, OLLAMA_CHAT_MODEL, and OLLAMA_EMBEDDING_MODEL' : 'OPENAI_API_KEY'} plus PINECONE_API_KEY and PINECONE_INDEX to enable it.`
     );
   }
 

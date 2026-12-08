@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AuthContext } from '../context/authContext';
 import * as authService from '../services/authService';
 import type { User } from '../types';
 import { useNotification } from '../hooks/useNotification';
 import { useTranslation } from '../hooks/useTranslation';
+import { IS_ADMIN_APP } from '../config/appTarget';
 
 const getInitialUser = (): User | null => {
   const rawUser = localStorage.getItem('user');
@@ -27,12 +28,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The stored user can be stale (for example after being granted the admin
+  // role), so refresh it from the server whenever a session is restored.
+  useEffect(() => {
+    if (!localStorage.getItem('token')) {
+      return;
+    }
+
+    let cancelled = false;
+
+    authService.authService
+      .getProfile()
+      .then((profile: User) => {
+        if (!cancelled) {
+          setUser(profile);
+          localStorage.setItem('user', JSON.stringify(profile));
+        }
+      })
+      .catch(() => {
+        // Keep the cached user; protected requests will surface auth problems.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     setLoading(true);
     setError(null);
 
     try {
-      const result = await authService.authService.login(email, password);
+      const result = IS_ADMIN_APP
+        ? await authService.authService.adminLogin(email, password)
+        : await authService.authService.login(email, password);
       setUser(result.user);
       setToken(result.token);
       localStorage.setItem('token', result.token);

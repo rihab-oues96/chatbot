@@ -17,7 +17,7 @@ const chatSchema = new Schema<ChatDocument>(
   { timestamps: true }
 );
 
-const ChatCollection = model<ChatDocument>('Chat', chatSchema);
+export const ChatCollection = model<ChatDocument>('Chat', chatSchema);
 
 const toChat = (doc: ChatDocument): Chat => ({
   id: doc._id.toString(),
@@ -45,7 +45,7 @@ export const chatModel = {
 
   update: async (id: string, updates: Partial<Chat>): Promise<Chat | null> => {
     const updated = await ChatCollection.findByIdAndUpdate(id, updates, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }).exec();
 
